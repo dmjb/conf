@@ -2,42 +2,46 @@
 " plus bits of spf-13 that I like. In time I will probably split it out into
 " multiple files
 "
-" This config is for the terminal Vim only, and requires at least Vim 7.4.399
-" It works for both OS X and Linux although there are some differences between
+" This config is for terminal Vim only, and requires at least Vim 8.2.5136 (the
+" oldest version supported by fern.vim). Vim 9.0 or newer is recommended.
+" It works for both macOS and Linux although there are some differences between
 " the two platforms
+"
+" External tools: ag (file listing and grep). Language servers such as clangd
+" and rust-analyzer are picked up by ALE when they are on the PATH.
 
-set nocompatible
 set encoding=utf-8
-filetype off
-
-set rtp+=~/.vim/bundle/Vundle.vim/
-call vundle#begin()
 
 " Map leader key to comma
 let mapleader=","
-let g:mapleader=","
 
-Plugin 'gmarik/Vundle.vim'
-Plugin 'vim-airline/vim-airline'
-Plugin 'vim-airline/vim-airline-themes'
-Plugin 'tmhedberg/matchit'
-Plugin 'Shougo/unite.vim'
-Plugin 'Shougo/vimfiler.vim'
-Plugin 'Lokaltog/vim-easymotion'
-Plugin 'scrooloose/syntastic'
-Plugin 'tpope/vim-fugitive'
-Plugin 'airblade/vim-gitgutter'
-Plugin 'sheerun/vim-polyglot'
-Plugin 'scrooloose/nerdcommenter'
-Plugin 'lifepillar/vim-solarized8'
-Plugin 'fatih/vim-go'
-"Plugin 'vim-scripts/hexman.vim'
-"Plugin 'tpope/vim-surround'
-"Plugin 'greyblake/vim-preview'
+" ALE reads this when it loads, so it must be set before the plugins
+let g:ale_completion_enabled=1
 
-call vundle#end()
+call plug#begin('~/.vim/plugged')
 
-filetype plugin indent on
+Plug 'vim-airline/vim-airline'
+Plug 'vim-airline/vim-airline-themes'
+Plug 'junegunn/fzf', { 'do': { -> fzf#install() } }
+Plug 'junegunn/fzf.vim'
+Plug 'lambdalisue/vim-fern'
+Plug 'lambdalisue/vim-fern-hijack'
+Plug 'easymotion/vim-easymotion'
+Plug 'dense-analysis/ale'
+Plug 'tpope/vim-fugitive'
+Plug 'tpope/vim-surround'
+Plug 'airblade/vim-gitgutter'
+Plug 'sheerun/vim-polyglot'
+Plug 'preservim/nerdcommenter'
+Plug 'lifepillar/vim-solarized8'
+Plug 'fatih/vim-go'
+
+" Also enables filetype detection and syntax highlighting
+call plug#end()
+
+" Extended % matching, ships with Vim
+packadd! matchit
+
 set expandtab
 set ts=4
 set sw=4
@@ -51,7 +55,14 @@ set tabpagemax=50
 set number
 set cursorline
 set laststatus=2
-syntax enable
+" Always show the sign column, so text does not shift when signs appear
+set signcolumn=yes
+" Keep some context visible around the cursor
+set scrolloff=5
+" Allow switching away from unsaved buffers
+set hidden
+" Refresh git signs faster
+set updatetime=250
 "au BufNewFile,BufRead,BufEnter *.txt setlocal spell spelllang=en_ie
 " Show the current mode and command in the status bar
 set showmode
@@ -68,13 +79,16 @@ set hlsearch
 " Get rid of swap files
 set nobackup
 set noswapfile
-set nowb
+
+" Keep undo history across sessions
+call mkdir($HOME . '/.vim/undo', 'p', 0700)
+set undofile
+set undodir=~/.vim/undo//
 
 " Terminal stuff, set window title, disable any bells, turn on ALL the colours
 set title
 set novisualbell
 set noerrorbells
-set t_Co=256
 
 " Command auto-complete menu
 set wildmenu
@@ -84,13 +98,12 @@ set wildmode=longest:list,full
 "set lazyredraw
 " Turn on mouse integration
 set mouse=a
-set ttyfast
-" Case insensitive searching
+" Case insensitive searching, unless the pattern contains capitals
 set ignorecase
-" Regex magic
-set magic
-" Use blowfish for encryption
-set cm=blowfish2
+set smartcase
+" Use the strongest encryption available, xchacha20v2 needs Vim with +sodium
+set cryptmethod=blowfish2
+silent! set cryptmethod=xchacha20v2
 set nofoldenable
 
 " `vsplit` to the right, `split` new windows below the current one
@@ -102,7 +115,7 @@ set list
 set listchars=tab:›\ ,trail:•,extends:#,nbsp:.
 
 set timeoutlen=1000
-set ttimeoutlen=0
+set ttimeoutlen=20
 
 " Use unnamed as well for compatibility with Linux
 set clipboard^=unnamed,unnamedplus
@@ -111,17 +124,29 @@ set clipboard^=unnamed,unnamedplus
 let g:airline_theme='solarized'
 let g:airline_powerline_fonts=1
 
-" Use vimfiler as the default browser, map <C-e> to side browser
-let g:vimfiler_as_default_explorer=1
-map <C-e> :VimFilerExplorer -force-quit<cr>
+" Use fern as the default browser, map <C-e> to side browser
+let g:fern#default_hidden=1
+nnoremap <silent> <C-e> :Fern . -drawer -toggle -reveal=%<cr>
 
-" Unite settings
-" Using ag as recursive command.
-let g:unite_source_rec_async_command =
-    \ 'ag --follow --nocolor --nogroup --hidden -g ""'
-map <C-f> :Unite -start-insert file:.<cr>
-map <C-p> :Unite grep<cr>
-map <leader>s :Unite -quick-match buffer<cr>
+" fzf settings
+" Using ag to list files, including hidden ones
+if executable('ag')
+    let $FZF_DEFAULT_COMMAND='ag --follow --nocolor --hidden --ignore .git -g ""'
+endif
+nnoremap <C-f> :Files<cr>
+nnoremap <C-p> :Ag<cr>
+nnoremap <leader>s :Buffers<cr>
+
+" ALE settings, go to definition and find references use the language server
+nnoremap <leader>d :ALEGoToDefinition<cr>
+nnoremap <leader>r :ALEFindReferences<cr>
+
+" The default gitgutter hunk mappings start with <leader>h, which makes the
+" EasyMotion <leader>h mapping wait for timeoutlen. Use <leader>g instead
+nmap <leader>gp <Plug>(GitGutterPreviewHunk)
+nmap <leader>gs <Plug>(GitGutterStageHunk)
+xmap <leader>gs <Plug>(GitGutterStageHunk)
+nmap <leader>gu <Plug>(GitGutterUndoHunk)
 
 " Disable arrow keys
 inoremap  <Up>     <NOP>
@@ -154,8 +179,13 @@ if $SHELL =~ 'fish'
 endif
 
 " Pretty colours...
-set term=xterm-256color
 set background=light
+" Vim only knows the true colour escape codes for xterm-like terminals
+if &term =~# '^\(screen\|tmux\)'
+    let &t_8f="\<Esc>[38;2;%lu;%lu;%lum"
+    let &t_8b="\<Esc>[48;2;%lu;%lu;%lum"
+endif
 set termguicolors
-colorscheme solarized8
+" Not an error if missing, so that the first run can install the plugins
+silent! colorscheme solarized8
 
